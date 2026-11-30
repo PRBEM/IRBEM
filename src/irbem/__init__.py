@@ -11,6 +11,7 @@ so ``MagFields()`` and ``Coords()`` work without passing a library path.
 from irbem.irbem import (
     DEFAULT_LIBIRBEM_PATH,
     EXT_MODELS,
+    FORTRAN_BAD_VALUE,
     IRBEM_SYSAXIS_GDZ,
     IRBEM_SYSAXIS_GEI,
     IRBEM_SYSAXIS_GEO,
@@ -42,6 +43,7 @@ from irbem.irbem import (
 __all__ = [
     "DEFAULT_LIBIRBEM_PATH",
     "EXT_MODELS",
+    "FORTRAN_BAD_VALUE",
     "IRBEM_SYSAXIS_GDZ",
     "IRBEM_SYSAXIS_GEI",
     "IRBEM_SYSAXIS_GEO",
