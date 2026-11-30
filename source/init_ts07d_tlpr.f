@@ -13,7 +13,12 @@ c     revised Nov 8 2017 in preparation for 2017 TS07d model inclusion - A.C.K
 
       INTEGER i,TS7LEN,IREAD,KREAD,KK ! dir length 
 
-      CHARACTER*200 filename,FFMT
+C     TS7DIR holds the whole 255 character TS07_DATA_PATH, but filename
+C     used to be only 200 and has to hold TS7DIR plus a tail parameter
+C     file name, the longest of which is '/TAIL_PAR/tailamhr_o_KR.par'
+C     at 27 characters: 255 + 27 = 282 is the worst case.
+      CHARACTER*300 filename
+      CHARACTER*200 FFMT
       CHARACTER*255 TS7DIR
       CHARACTER*255 ts07d_env
 
@@ -26,6 +31,12 @@ c     revised Nov 8 2017 in preparation for 2017 TS07d model inclusion - A.C.K
         TS7DIR=TRIM(ts07d_env)
       else
         write(*,*) "error, TS07_DATA_PATH global variable not set"
+        stop
+      endif
+C     A completely full buffer means GETENV had to truncate the value.
+      if (LEN_TRIM(ts07d_env) .eq. LEN(ts07d_env)) then
+        write(*,'(A,I0,A)') 'error, TS07_DATA_PATH is at least ',
+     +      LEN(ts07d_env), ' characters and was truncated'
         stop
       endif
 
