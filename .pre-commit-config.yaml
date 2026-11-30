@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 GFZ Helmholtz Centre for Geosciences
+# SPDX-FileContributor: Sahil Jhawar
+#
+# SPDX-License-Identifier: LGPL-3.0-only
+
+# Adapted from EL_PASO. The whitespace fixers skip files inherited from upstream IRBEM
+# (and the licence texts) so that pre-commit never rewrites them or causes merge conflicts.
+# See https://pre-commit.com for more information
+repos:
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: 0.13.10
+    hooks:
+      - id: uv-lock
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: &upstream ^((source|data|compile|bin)/|LICENCE.*|Makefile|\.zenodo\.json|code-of-conduct\.md)
+      - id: end-of-file-fixer
+        exclude: *upstream
+      - id: check-yaml
+      - id: check-added-large-files
+        exclude: ^uv\.lock$
+      - id: check-toml
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        types_or: [python, pyi]
+        files: ^(src|tests)/|^hatch_build\.py$
+      - id: ruff-format
+        types_or: [python, pyi]
+        files: ^(src|tests)/|^hatch_build\.py$
+
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v0.0.114
+    hooks:
+      - id: ty
+        files: ^(src|tests)/

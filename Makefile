@@ -48,7 +48,7 @@ $(SRC_DIR)/ntime_max.inc : ntime_max.inc.FORCE
 
 .PHONY : $(SRC_DIR)/fortran_version.inc $(SRC_DIR)/fortran_release.inc
 
-# Help text (as per README.install)
+# Help text (see compile/Help.*)
 all.help:
 	@if `type -p more > /dev/null 2>&1` ; then \
 	   more compile/Help.all ; \
@@ -61,13 +61,6 @@ install.help:
 	   more compile/Help.install ; \
 	 else \
 	   less compile/Help.install ; \
-	 fi
-
-test.help:
-	@if `type -p more > /dev/null 2>&1` ; then \
-	   more compile/Help.test ; \
-	 else \
-	   less compile/Help.test ; \
 	 fi
 
 #------------------------------------------------------------------------------

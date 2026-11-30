@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "irbem-elpaso"
+version = "0.1.0"
+description = "IRBEM radiation belt and magnetic field library: Fortran sources with a Python wrapper"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "LGPL-3.0-or-later AND LGPL-3.0-only"
+license-files = ["LICENCE"]
+dependencies = [
+    "numpy>=1.24",
+    "python-dateutil>=2.8",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Fortran",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+
+[project.urls]
+Homepage = "https://github.com/radiation-belts/IRBEM"
+Upstream = "https://github.com/PRBEM/IRBEM"
+
+[tool.hatch.build.hooks.custom]
+# Runs hatch_build.py, which compiles libirbem with make.
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/irbem"]
+
+[dependency-groups]
+dev = [
+    "ty",
+    "ruff",
+    "pre-commit",
+    "coverage>=7.14.0",
+    "pandas",
+    "pytest>=9.0.2",
+]
+
+[tool.ty.src]
+include = ["src/**/*.py", "tests/**/*.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

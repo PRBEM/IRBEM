@@ -2,53 +2,75 @@ IRBEM Library
 =============
 
 The International Radiation Belt Environment Modeling (IRBEM) library is
-a set of source codes dedicated to radiation belt modeling. The library 
-facilitates the calculation of magnetic coordinates and drift shells using 
-various external magnetic field models. Further routines are provided 
-for various spatial coordinate and time format transformations. The library 
-can be called from FORTRAN or C, with IDL, Python, and MATLAB wrappers 
-provided in the distribution package. 
+a set of source codes dedicated to radiation belt modeling. The library
+facilitates the calculation of magnetic coordinates and drift shells using
+various external magnetic field models. Further routines are provided
+for various spatial coordinate and time format transformations. The library
+can be called from FORTRAN or C, and from Python through the `irbem` package
+in this repository.
 
-IRBEM was first developed and released as "ONERA-DESP-LIB" in 2003 by the DESP 
-department (the space environment department) of the French aerospace lab, 
-ONERA. As the project has grown through the years, its development is now 
-an international collaborative effort. Following the 2008 COSPAR Assembly 
-held in Montreal, it was decided to change the library's name to "IRBEM-LIB" 
-to reflect this international collaboration, and to freely distribute the 
-library under the umbrella of the COSPAR Panel on Radiation Belt Environment 
+About this distribution
+-----------------------
+This is a modified version of [IRBEM](https://github.com/PRBEM/IRBEM),
+maintained by the GFZ Helmholtz Centre for Geosciences. Compared with
+upstream it:
+
+ - keeps only the Fortran/C library sources, the build system (`Makefile`,
+   `compile/`) and the runtime data files (`data/`);
+   the IDL, MATLAB, Excel and original Python wrappers, the examples, the
+   Sphinx documentation, the Windows build files, `README.install` and the
+   TS07D data download script were removed on 2026-11-30 (installation
+   instructions are below);
+ - replaces the Python wrapper with the one developed in
+   [EL_PASO](https://github.com/GFZ/EL_PASO) (`src/irbem/`);
+ - packages everything as the `irbem-elpaso` Python distribution (imported
+   as `irbem`), which compiles the library with `make` and gfortran at
+   install time;
+ - contains GFZ fixes to the Fortran sources (see the git history).
+
+The original IRBEM project, documentation and other language wrappers are
+available upstream.
+
+IRBEM was first developed and released as "ONERA-DESP-LIB" in 2003 by the DESP
+department (the space environment department) of the French aerospace lab,
+ONERA. As the project has grown through the years, its development is now
+an international collaborative effort. Following the 2008 COSPAR Assembly
+held in Montreal, it was decided to change the library's name to "IRBEM-LIB"
+to reflect this international collaboration, and to freely distribute the
+library under the umbrella of the COSPAR Panel on Radiation Belt Environment
 Modeling (PRBEM), a neutral scientific body.
 
 Acknowledgments
 ---------------
 ### Publication Acknowledgment
-When publishing research that used IRBEM, please provide appropriate credit 
+When publishing research that used IRBEM, please provide appropriate credit
 to the IRBEM team via acknowledgment:
 
-> We acknowledge the use of the IRBEM library (XXX), the latest 
+> We acknowledge the use of the IRBEM library (XXX), the latest
 version of which can be found at https://doi.org/10.5281/zenodo.6867552.
 
-where the "XXX" is replaced by one of the following, depending on if you are 
+where the "XXX" is replaced by one of the following, depending on if you are
 using an official release library or a repository version of the library:
 
-* Official Release: XXX = "version X.Y.Z" where X.Y.Z is the version number of 
+* Official Release: XXX = "version X.Y.Z" where X.Y.Z is the version number of
 the official release that was used (https://github.com/PRBEM/IRBEM/releases)
 
-* Repository Version: XXX = "repository version YYY" where YYY is the output 
+* Repository Version: XXX = "repository version YYY" where YYY is the output
 of `git rev-parse --short HEAD`
 
 ### Community Contributors
 The IRBEM team wishes to thank:
 
- - Daniel Boscher, Sebastien Bourdarie, Paul O'Brien, Tim Guild, Daniel 
-   Heynderickx, Steve Morley, Adam Kellerman, Christopher Roth, Hugh Evans, 
-   Antoine Brunet, Mykhaylo Shumko, Colby Lemon, Seth Claudepierre, Thomas 
-   Nilsson, Erwin De Donder, Reiner Friedel, Stu Huston, Kyungguk Min, Alexander Drozdov, and the IRBEM contributor community for general contributions 
+ - Daniel Boscher, Sebastien Bourdarie, Paul O'Brien, Tim Guild, Daniel
+   Heynderickx, Steve Morley, Adam Kellerman, Christopher Roth, Hugh Evans,
+   Antoine Brunet, Mykhaylo Shumko, Colby Lemon, Seth Claudepierre, Thomas
+   Nilsson, Erwin De Donder, Reiner Friedel, Stu Huston, Kyungguk Min, Alexander Drozdov, and the IRBEM contributor community for general contributions
    to the IRBEM library.
  - K. Pfitzer, N. Tsyganenko, I. Alexeev and their co-authors for providing
    us magnetic field model source codes and for good discussions on how to
-   use their model correctly. 
- - R. Friedel, Y. Dotan and M. Redding for good discussions, advice and bug 
-   reports which are always very helpful  when one attempts to develop such 
+   use their model correctly.
+ - R. Friedel, Y. Dotan and M. Redding for good discussions, advice and bug
+   reports which are always very helpful  when one attempts to develop such
    a tool.
  - D. Bilitza for his help regarding the use of IGRF magnetic field model
    and MSIS models.
@@ -58,48 +80,87 @@ The IRBEM team wishes to thank:
 
 Installation
 ------------
-IRBEM requires a [Fortran compiler](https://fortran-lang.org/learn/os_setup/install_gfortran), and can be installed on modern Windows, Linux, and Mac computers.
+IRBEM builds on Linux and macOS and needs `make` and a Fortran compiler
+([gfortran](https://fortran-lang.org/learn/os_setup/install_gfortran)):
 
-## Linux
-The quick build procedure on Linux with gfortran:
 ```bash
-    git clone https://github.com/PRBEM/IRBEM.git
-    cd IRBEM
-    make OS=linux64 ENV=gfortran64 all
-    make OS=linux64 ENV=gfortran64 install
+# Debian/Ubuntu
+sudo apt-get install make gfortran
+# macOS (Homebrew)
+brew install gcc
 ```
 
-## Mac OSX
-The quick build procedure on Mac OSX with gfortran:
+### Python package
+
 ```bash
-    git clone https://github.com/PRBEM/IRBEM.git
-    cd IRBEM
-    make OS=osx64 ENV=gfortran64 all
-    make OS=osx64 ENV=gfortran64 install
+pip install irbem-elpaso
 ```
 
-## Windows
-Here is one way to build IRBEM for 64-bit Windows using the gfortran compiler. 
+The package is published as `irbem-elpaso` and imported as `irbem`.
 
-1. Download and install [MSYS2](https://www.msys2.org/) and follow the [Fortran installation steps](https://www.msys2.org/#:~:text=and%20what%20for.-,Installation,-Download%20the%20installer) (summarized below). 
-   1. Run MSYS2 MSYS terminal from the start menu and update the MSYS2 packages via ```pacman -Syu``` (pacman is its package manager).
-   2. Run MSYS2 MSYS from the start menu again and update the rest of the packages using ```pacman -Syu```.
-   3. Install the Fortran compiler and other dependencies ([base-devel](https://packages.msys2.org/group/base-devel) and [mingw-w64-x86_64-toolchain](https://packages.msys2.org/group/mingw-w64-x86_64-toolchain)) in the MSYS terminal using ```pacman -S --needed base-devel mingw-w64-x86_64-toolchain```. Use the default option `all`.
-   4. git is required for building IRBEM. If you don't have it, install it using [msys2-git](https://packages.msys2.org/base/git) ```pacman -S git```.
-   5. Add the directory where `gfortran.exe` is located to the Windows path (a good place to look for it is `C:\msys64\mingw64\bin`). You can follow these [instructions](https://docs.microsoft.com/en-us/previous-versions/office/developer/sharepoint-2010/ee537574(v=office.14)#to-add-a-path-to-the-path-environment-variable) to add the path environmental variables.
-   6. Confirm that the paths are set up correctly. Run `gfortran --version` command runs. Also, check that `make` runs (it will print "make: *** No targets specified and no makefile found.  Stop."). 
+Only a source distribution is published, so pip compiles the Fortran library
+on your machine and puts `libirbem.so` inside the package. No library path is
+needed afterwards:
 
-2. Clone and install IRBEM
-   ```bash
-    git clone https://github.com/PRBEM/IRBEM.git
-    cd IRBEM
-    make OS=win64 ENV=gfortran64 all
-    make OS=win64 ENV=gfortran64 install
-    ```
-Congratulations! Now you have compiled libirbem.dll library in the root folder of IRBEM/.
+```python
+from datetime import datetime
 
+import irbem
 
-See the `README.install` or `compile/WINDOWS_INSTRUCTIONS.md` files for more details.
+mag = irbem.MagFields(kext="T89", sysaxes=irbem.IRBEM_SYSAXIS_GDZ)
+out = mag.make_lstar(
+    datetime(2015, 2, 2, 6, 12, 43),
+    {"x1": 600.0, "x2": 60.0, "x3": 50.0},  # altitude (km), latitude, longitude
+    {"Kp": 40.0},
+)
+print(out.lm, out.mlt)
+```
+
+The build reads these environment variables at install time:
+
+| Variable | Effect |
+| --- | --- |
+| `IRBEM_MARCH_NATIVE` | Compile with `-march=native` (default on). Set to `0` if the installed package will be copied to other machines. |
+| `IRBEM_NTIME_MAX` | Maximum number of time steps per library call (default 1000000). |
+| `IRBEM_REBUILD` | Recompile even if a working library is already present (useful for editable installs). |
+| `IRBEM_OS`, `IRBEM_ENV` | Override the make `OS`/`ENV` pair (see [Make variables](#make-variables)). |
+
+### Shared library only (Fortran/C users)
+
+```bash
+git clone -b GFZ https://github.com/radiation-belts/IRBEM.git
+cd IRBEM
+make OS=linux64 ENV=gfortran64 all       # macOS: OS=osx64
+make OS=linux64 ENV=gfortran64 install   # copies libirbem.so to the current directory
+```
+
+`make install INSTALLDIR=/some/path` installs the library elsewhere, and
+`make clean` removes the object files and the compiled library.
+
+#### Make variables
+
+| Variable | Values | Meaning |
+| --- | --- | --- |
+| `OS` | `linux64` (default), `osx64` | Operating system. |
+| `ENV` | `gfortran64` (default), `intel64` (Linux, `ifort`), `github` (macOS CI) | Compiler setup; `OS` and `ENV` select `compile/$(OS)-$(ENV).make`. |
+| `IRBEM_NTIME_MAX` | integer, default `1000000` | Length of the time dimension of preallocated arrays. |
+| `INSTALLDIR` | path, default `.` | Where `make install` puts `libirbem.so`. |
+| `MYOWNMAGFIELD_DIR` | path, default `./src_desp` | Directory with your own `myOwnMagField*.f`, swapped in for the defaults during the build. |
+
+`make all.help` and `make install.help` print more detail.
+
+### Development
+
+Development follows [EL_PASO](https://github.com/GFZ/EL_PASO) and uses
+[uv](https://docs.astral.sh/uv/):
+
+```bash
+uv sync                    # builds libirbem and installs the dev dependency group
+uv run pytest
+uv run ruff check && uv run ruff format --check
+uv run ty check
+uv run pre-commit install  # run ruff, ty and the other checks on each commit
+```
 
 Contributions
 -------------
