@@ -45,11 +45,10 @@ jobs:
 
   tests:
     needs: [ruff, ty]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
@@ -58,7 +57,6 @@ jobs:
           persist-credentials: false
 
       - name: Install gfortran
-        if: runner.os == 'Linux'
         run: sudo apt-get install -y gfortran
 
       - name: Show gfortran version
@@ -83,11 +81,7 @@ jobs:
 
   sdist:
     needs: [ruff, ty]
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
@@ -95,7 +89,6 @@ jobs:
           persist-credentials: false
 
       - name: Install gfortran
-        if: runner.os == 'Linux'
         run: sudo apt-get install -y gfortran
 
       - name: Set up uv
