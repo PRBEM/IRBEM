@@ -19,8 +19,16 @@
       LOGICAL OK ! I/O
 
       CHARACTER*18 PAR_FNAME
-      CHARACTER*200 filename,FMT
-      CHARACTER*80 TS7DIR
+C     TS07_DATA_PATH is read into a 255 character buffer, so TS7DIR has
+C     to be able to hold all of it. It used to be 80, which silently
+C     truncated any installation path longer than that -- a conda
+C     environment alone is enough -- and the model then looked for its
+C     coefficients in a directory that does not exist. filename has to
+C     hold TS7DIR plus '/Coeffs/' (8), 'YYYY_DOY/' (9) and the 18
+C     character PAR_FNAME, so 255 + 35 = 290 is the worst case there.
+      CHARACTER*300 filename
+      CHARACTER*200 FMT
+      CHARACTER*255 TS7DIR
       CHARACTER*255 ts07d_env
       CHARACTER TRIM
 
@@ -33,6 +41,12 @@
         TS7DIR=TRIM(ts07d_env)
       else
         write(*,*) "error, TS07_DATA_PATH global variable not set"
+        stop
+      endif
+C     A completely full buffer means GETENV had to truncate the value.
+      if (LEN_TRIM(ts07d_env) .eq. LEN(ts07d_env)) then
+        write(*,'(A,I0,A)') 'error, TS07_DATA_PATH is at least ',
+     +      LEN(ts07d_env), ' characters and was truncated'
         stop
       endif
       i=len(TS7DIR)
@@ -58,6 +72,13 @@ c      write(filename,FMT), TS7DIR(1:TS7LEN),'/Coeffs/',PAR_FNAME
       WRITE(FMT,'("(A", I0, ",A8,I4,A1,I0.3,A1,A18)")') TS7LEN
       write(filename,FMT) TS7DIR(1:TS7LEN),'/Coeffs/',iyear,'_',
      * idoy,'/',PAR_FNAME
+C     A completely full buffer means the name was truncated, which used
+C     to fail silently as a missing coefficient file.
+      if (LEN_TRIM(filename) .eq. LEN(filename)) then
+        write(*,'(A,A,I0,A)') 'error, coefficient file name needs ',
+     +      'more than ', LEN(filename), ' characters'
+        stop
+      endif
 
 c check that filename exists:
       INQUIRE( FILE=filename, EXIST=OK ) 
