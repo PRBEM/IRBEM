@@ -165,25 +165,28 @@ uv run pre-commit install  # run ruff, ty and the other checks on each commit
 Contributions
 -------------
 
-The IRBEM project is an international effort, and welcomes any contribution.
-Please raise any issue (bug reports, usage questions, feature requests, ...)
-on the [Issues page](https://github.com/PRBEM/IRBEM/issues).
+Please report problems with this distribution (the `irbem` Python package,
+its packaging and build, or the GFZ changes to the Fortran sources) on the
+[Issues page](https://github.com/radiation-belts/IRBEM/issues) of this
+repository. Questions about IRBEM itself (the magnetic field models and
+the physics) can go to the upstream
+[IRBEM Issues page](https://github.com/PRBEM/IRBEM/issues).
 
-We also welcome Pull Requests (PR) for bug fixes or new features. All
-developments should be done on a dedicated branch and be submitted as a PR.
-If you are not familiar with this process, see [this
-guide](https://guides.github.com/activities/forking/). The overall process is
-the following:
+Pull Requests (PR) for bug fixes or new features are welcome. All
+developments should be done on a dedicated branch and be submitted as a PR
+against the `GFZ` branch. If you are not familiar with this process, see
+[this guide](https://guides.github.com/activities/forking/). The overall
+process is the following:
 
   - First fork the project on github using the *Fork* button at the top of
     this page.
   - Clone the forked repository or add it as a new remote on your local git
-	repository.
+    repository.
   - Create a new branch for the new development.
   - *Modify the code*.
   - Push to your forked repository.
   - Submit a Pull Request on the [Pull requests
-	page](https://github.com/PRBEM/IRBEM/pulls)
+    page](https://github.com/radiation-belts/IRBEM/pulls).
 
 License
 -------
