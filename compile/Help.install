@@ -1,22 +1,25 @@
-`make install' is used to install (copy) the files necessary for using
-IRBEM-LIB into `matlab' and top level IRBEM-LIB directories.
- The only optional `make' variable is as follows...
+`make install' builds the IRBEM-LIB shared library if needed and copies it
+to the installation directory as libirbem.so.
+
+Use the same OS and ENV variables as for `make all' (see `make all.help').
+They default to OS=linux64 ENV=gfortran64.
+
+The only optional `make' variable is as follows...
 
    INSTALLDIR=<path>
-     where <path> is the directory path of where the `matlab',directory 
-     provided in the distribution exist.  If this is not
-     specified, a default path of `.' is used (which specifies the current
-     directory level).
+     where <path> is the directory the library is copied to. It is created
+     if it does not exist. If this is not specified, a default path of `.'
+     is used (the top level IRBEM-LIB directory).
 
-For example, to install the IRBEM-LIB distribution at the current 
-directory level enter the following...
+For example, to install the library in the top level IRBEM-LIB directory
+on a Mac enter the following...
 
-   make install
+   make OS=osx64 ENV=gfortran64 install
 
-If you wanted to install the distribution at a different location, for
+If you wanted to install the library at a different location, for
 instance `/usr/local/irbem_lib', enter the following...
 
-   make INSTALLDIR=/usr/local/irbem_lib install
+   make OS=osx64 ENV=gfortran64 INSTALLDIR=/usr/local/irbem_lib install
 
 Note that `install' is at the end of the command line after the `make'
-variable.
+variables.

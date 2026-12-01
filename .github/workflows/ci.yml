@@ -1,4 +1,4 @@
-name: Compile IRBEM
+name: Build and test
 
 on:
   push:
@@ -7,118 +7,102 @@ on:
     branches: [GFZ]
   workflow_dispatch:
 
-jobs:
-  build-linux:
-    runs-on: ubuntu-latest
+permissions:
+  contents: read
 
+jobs:
+  ruff:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.0.0
+
+      - name: Run ruff
+        run: |
+          uv run --locked --only-group dev ruff check src tests hatch_build.py
+          uv run --locked --only-group dev ruff format --check src tests hatch_build.py
+
+  ty:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.0.0
+        with:
+          python-version: "3.13"
+
+      # Dependencies only: type checking does not need the compiled library.
+      - name: Install dependencies
+        run: uv sync --locked --no-install-project
+
+      - name: Run ty
+        run: uv run --no-sync ty check
+
+  tests:
+    needs: [ruff, ty]
+    runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install gfortran
-        run: |
-          sudo apt-get install gfortran
+        run: sudo apt-get install -y gfortran
 
       - name: Show gfortran version
-        run: gfortran --version
-
-      - name: Build
         shell: bash
-        # Execute the build.  You can specify a specific target with "--target <NAME>"
-        run: |
-          make OS=linux64 ENV=gfortran64 all
-          make OS=linux64 ENV=gfortran64 install
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Install Python wrapper
-        run: |
-          cd python
-          python3 -m pip install -r requirements.txt
-          python3 -m pip install pytest
-
-      - name: Run Python tests
-        run: |
-          pytest
-
-  build-osx:
-    runs-on: macos-latest
-
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Show gfortran version
         run: |
           FC=$(compgen -c gfortran | sort -V | tail -n1)
           $FC --version
 
-      - name: Build
-        shell: bash
-        run: |
-          make OS=osx64 ENV=github all
-          make OS=osx64 ENV=github install
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.0.0
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install Python wrapper
-        run: |
-          cd python
-          python3 -m pip install -r requirements.txt
-          python3 -m pip install pytest
+      - name: Install project (compiles libirbem) and dev dependencies
+        run: uv sync --locked
 
-      - name: Run Python tests
-        run: |
-          pytest
+      - name: Run tests
+        run: uv run coverage run --source irbem -m pytest -rf
 
-  build-win:
-    runs-on: windows-latest
+      - name: Coverage report
+        run: uv run coverage report
 
-    strategy:
-      matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+  sdist:
+    needs: [ruff, ty]
+    runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Add gfortran to PATH
-        shell: bash
-        run: |
-          # $env:PATH = "C:\msys64\mingw64\bin;C:\msys64\usr\bin;$env:PATH"
-          # gfortran --version
-          echo "C:\msys64\mingw64\bin" >> $GITHUB_PATH
-          echo "C:\msys64\usr\bin" >> $GITHUB_PATH
-          echo $(gfortran --version)
-
-      - name: Build
-        shell: bash
-        run: |
-          make OS=win64 ENV=gfortran64 all
-          make OS=win64 ENV=gfortran64 install
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          persist-credentials: false
 
-      - name: Install Python wrapper
-        run: |
-          cd python
-          python3 -m pip install -r requirements.txt
-          python3 -m pip install pytest
+      - name: Install gfortran
+        run: sudo apt-get install -y gfortran
 
-      - name: Run Python tests
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.0.0
+        with:
+          python-version: "3.13"
+          activate-environment: true
+
+      - name: Build and install the sdist
         run: |
-          pytest
+          uv build --sdist --out-dir dist/
+          uv pip install dist/irbem_elpaso-*.tar.gz pytest
+
+      - name: Run tests against the installed package
+        run: |
+          cd "$RUNNER_TEMP"
+          python -m pytest "$GITHUB_WORKSPACE/tests"

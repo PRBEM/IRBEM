@@ -12,3 +12,7 @@ settings.json
 *.egg-info
 env/
 .venv/
+dist/
+build/
+.pytest_cache/
+.coverage
