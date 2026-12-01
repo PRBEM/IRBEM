@@ -5,11 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "irbem-elpaso"
 version = "1.0.0"
-description = "IRBEM radiation belt and magnetic field library: Fortran sources with a Python wrapper"
+description = "GFZ fork of the IRBEM radiation belt and magnetic field library: Fortran sources with the EL_PASO Python wrapper"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "LGPL-3.0-or-later AND LGPL-3.0-only"
-license-files = ["LICENCE"]
+license-files = ["LICENCE", "COPYING"]
+authors = [{ name = "IRBEM-LIB development team" }]
+maintainers = [{ name = "GFZ Helmholtz Centre for Geosciences" }]
 dependencies = [
     "numpy>=1.24",
     "python-dateutil>=2.8",
@@ -23,6 +25,8 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/radiation-belts/IRBEM"
+Repository = "https://github.com/radiation-belts/IRBEM"
+Issues = "https://github.com/radiation-belts/IRBEM/issues"
 Upstream = "https://github.com/PRBEM/IRBEM"
 
 [tool.hatch.build.hooks.custom]
@@ -40,6 +44,18 @@ dev = [
     "pandas",
     "pytest>=9.0.2",
 ]
+
+[tool.bumpver]
+current_version = "1.0.0"
+version_pattern = "MAJOR.MINOR.PATCH[PYTAGNUM]"
+commit_message = "bump version {old_version} -> {new_version}"
+commit = true
+tag = true
+push = true
+
+[tool.bumpver.file_patterns]
+"pyproject.toml" = ['version = "{version}"']
+"src/irbem/__init__.py" = ['__version__ = "{version}"']
 
 [tool.ty.src]
 include = ["src/**/*.py", "tests/**/*.py"]

@@ -36,6 +36,13 @@ def test_library_is_bundled() -> None:
     assert irbem.DEFAULT_LIBIRBEM_PATH.is_file()
 
 
+def test_version_matches_metadata() -> None:
+    """``irbem.__version__`` matches the installed distribution version."""
+    from importlib.metadata import version  # noqa: PLC0415
+
+    assert irbem.__version__ == version("irbem-elpaso")
+
+
 def test_ntime_max_is_positive(t89: irbem.MagFields) -> None:
     """NTIME_MAX is read back from the library."""
     assert t89.ntime_max.value > 0

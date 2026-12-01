@@ -16,7 +16,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: &upstream ^((source|data|compile|bin)/|LICENCE.*|Makefile|\.zenodo\.json|code-of-conduct\.md)
+        exclude: &upstream ^((source|data|compile|bin)/|LICENCE.*|COPYING|Makefile|\.zenodo\.json|code-of-conduct\.md)
       - id: end-of-file-fixer
         exclude: *upstream
       - id: check-yaml

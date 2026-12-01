@@ -71,3 +71,5 @@ __all__ = [
     "MakeLstarShellSplittingOutput",
     "TraceFieldLineOutput",
 ]
+
+__version__ = "1.0.0"
