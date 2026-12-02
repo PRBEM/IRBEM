@@ -49,105 +49,25 @@ c
         SUBROUTINE make_lstar1(ntime,kext,options,sysaxes,iyearsat,
      &  idoy,UT,xIN1,xIN2,xIN3,maginput,Lm,Lstar,BLOCAL,BMIN,XJ,MLT)
 c
+c L* etc. of the particle mirroring at the position, see lstar_cached.f
       IMPLICIT NONE
-      INCLUDE 'variables.inc'
       INCLUDE 'ntime_max.inc'
 C
-c declare inputs
-        INTEGER*4    kext,k_ext,k_l,options(5)
-        INTEGER*4    ntime,sysaxes
+      INTEGER*4    ntime,kext,options(5),sysaxes
       INTEGER*4    iyearsat(ntime_max)
       integer*4    idoy(ntime_max)
       real*8     UT(ntime_max)
       real*8     xIN1(ntime_max),xIN2(ntime_max),xIN3(ntime_max)
       real*8     maginput(25,ntime_max)
-c
-c Declare internal variables
-      INTEGER*4    isat,iyear,kint,ifail
-        INTEGER*4    t_resol,r_resol
-      REAL*8     mlon,mlon1
-      REAL*8     xGEO(3),xMAG(3),xSUN(3),rM,MLAT
-      real*8     alti,lati,longi
-c
-c Declare output variables
-        REAL*8     BLOCAL(ntime_max),BMIN(ntime_max),XJ(ntime_max)
+      REAL*8     BLOCAL(ntime_max),BMIN(ntime_max),XJ(ntime_max)
       REAL*8     MLT(ntime_max)
-        REAL*8     Lm(ntime_max),Lstar(ntime_max)
+      REAL*8     Lm(ntime_max),Lstar(ntime_max)
+      REAL*8     alpha(1),lc_opttol
 C
-      COMMON /magmod/k_ext,k_l,kint
-        DATA  xSUN /1.d0,0.d0,0.d0/
-      integer*4 int_field_select, ext_field_select
-C
-      if (options(3).lt.0 .or. options(3).gt.9) options(3)=0
-      t_resol=options(3)+1
-      r_resol=options(4)+1
-      k_l=options(1)
-
-      kint = int_field_select ( options(5) )
-      k_ext = ext_field_select ( kext )
-c
-      CALL INITIZE
-      if (k_ext .eq. 13 .or. k_ext .eq. 14) then !TS07D tail par init, only need it once
-          call INIT_TS07D_TLPR
-      end if
-
-      DO isat = 1,ntime
-
-          call init_fields ( kint, iyearsat(isat), idoy(isat),
-     6          ut(isat), options(2) )
-
-          call get_coordinates ( sysaxes,
-     6        xIN1(isat), xIN2(isat), xIN3(isat),
-     6        alti, lati, longi, xGEO )
-
-        if (xIN1(isat) .eq. baddata .and. xIN2(isat) .eq. baddata
-     &  .and. xIN3(isat) .eq.baddata) then
-           Lm(isat)=baddata
-           Lstar(isat)=baddata
-           XJ(isat)=baddata
-           BLOCAL(isat)=baddata
-           BMIN(isat)=baddata
-           GOTO 99
-        endif
-
-          call set_magfield_inputs ( k_ext, maginput(1,isat), ifail )
-
-        if (k_ext .eq. 13 .or. k_ext .eq. 14) then !TS07D coeff init
-            call INIT_TS07D_COEFFS(iyearsat(isat),idoy(isat),
-     &      ut(isat),ifail)
-        end if
-
-c        if (alti .le. 50.) ifail=-10 ! removed by TPO, 5/31/2011 - why would we force fail for alt<50km?
-          if ( ifail.lt.0 ) then
-                Lm(isat)=baddata
-              Lstar(isat)=baddata
-              XJ(isat)=baddata
-              BLOCAL(isat)=baddata
-              BMIN(isat)=baddata
-              GOTO 99
-             endif
-c
-           CALL calcul_Lstar_opt(t_resol,r_resol,XGeo
-     &     ,Lm(isat),Lstar(isat),XJ(isat),BLOCAL(isat),BMIN(isat))
-
-99         continue
-
-        if (ifail .eq. -10) then
-          MLT(isat) = baddata
-        else
-           CALL GDZ_GEO(lati,longi,alti
-     &     ,xGEO(1),xGEO(2),xGEO(3))
-           CALL geo_mag(xGEO,xMAG)
-           CALL car_sph(xMAG,rM,MLAT,Mlon1)
-           CALL GSM_GEO(xSUN,xGEO)
-           CALL geo_mag(xGEO,xMAG)
-           CALL car_sph(xMAG,rM,MLAT,Mlon)
-           MLT(isat) = (Mlon1 - Mlon)/15.d0 + 12.d0
-           IF (MLT(isat).GE.24.d0) MLT(isat) = MLT(isat) - 24.d0
-           IF (MLT(isat).LT.0.d0) MLT(isat) = MLT(isat) + 24.d0
-        endif
-      ENDDO
-
+      alpha(1) = 90.D0
+      CALL lc_make_lstar(ntime,ntime_max,1,kext,options,sysaxes,
+     & iyearsat,idoy,UT,xIN1,xIN2,xIN3,alpha,maginput,
+     & lc_opttol(options),Lm,Lstar,BLOCAL,BMIN,XJ,MLT)
       END
 c
 c --------------------------------------------------------------------
@@ -157,116 +77,24 @@ c
      &  alpha,maginput,Lm,Lstar,BLOCAL,BMIN,XJ,MLT)
 c
       IMPLICIT NONE
-      INCLUDE 'variables.inc'
-        INCLUDE 'ntime_max.inc'
+      INCLUDE 'ntime_max.inc'
 C
-c declare inputs
-        INTEGER*4    kext,k_ext,k_l,options(5),Nalp,Nipa
+      INTEGER*4    Nalp,Nipa
       PARAMETER (Nalp=25)
-        INTEGER*4    ntime,sysaxes
+      INTEGER*4    ntime,kext,options(5),sysaxes
       INTEGER*4    iyearsat(ntime_max)
       integer*4    idoy(ntime_max)
       real*8     UT(ntime_max)
       real*8     xIN1(ntime_max),xIN2(ntime_max),xIN3(ntime_max)
       real*8     alpha(Nalp)
       real*8     maginput(25,ntime_max)
-c
-c
-c Declare internal variables
-      INTEGER*4    isat,iyear,IPA,kint,ifail
-        INTEGER*4    Ilflag,t_resol,r_resol
-      REAL*8     mlon,mlon1,BL,BMIR(25),Bmin_tmp
-      REAL*8     xGEO(3),xMAG(3),xSUN(3),rM,MLAT
-      REAL*8     xGEOp(3,25)
-      real*8     alti,lati,longi
-c
-c Declare output variables
-        REAL*8     BLOCAL(ntime_max,Nalp),BMIN(ntime_max)
+      REAL*8     BLOCAL(ntime_max,Nalp),BMIN(ntime_max)
       REAL*8     XJ(ntime_max,Nalp),MLT(ntime_max)
-        REAL*8     Lm(ntime_max,Nalp),Lstar(ntime_max,Nalp)
+      REAL*8     Lm(ntime_max,Nalp),Lstar(ntime_max,Nalp),lc_opttol
 C
-      COMMON /magmod/k_ext,k_l,kint
-        COMMON /flag_L/Ilflag
-        DATA  xSUN /1.d0,0.d0,0.d0/
-      integer*4 int_field_select, ext_field_select
-C
-      Ilflag=0
-      k_ext=kext
-      if (options(3).lt.0 .or. options(3).gt.9) options(3)=0
-      t_resol=options(3)+1
-      r_resol=options(4)+1
-      k_l=options(1)
-
-      kint = int_field_select ( options(5) )
-      k_ext = ext_field_select ( kext )
-c
-        CALL INITIZE
-        if (k_ext .eq. 13 .or. k_ext .eq. 14) then !TS07D tail par init, only need it once
-            call INIT_TS07D_TLPR
-        end if
-
-       DO isat = 1,ntime
-        call init_fields ( kint, iyearsat(isat), idoy(isat),
-     6      ut(isat), options(2) )
-
-          call get_coordinates ( sysaxes,
-     6        xIN1(isat), xIN2(isat), xIN3(isat),
-     6        alti, lati, longi, xGEO )
-
-        call set_magfield_inputs ( k_ext, maginput(1,isat), ifail )
-
-       if (k_ext .eq. 13 .or. k_ext .eq. 14) then 
-            call INIT_TS07D_COEFFS(iyearsat(isat),idoy(isat),
-     &      ut(isat),ifail)
-       end if
-
-
-        if ( ifail.lt.0 ) then
-          DO IPA=1,Nipa
-                Lm(isat,IPA)=baddata
-                Lstar(isat,IPA)=baddata
-                XJ(isat,IPA)=baddata
-                BLOCAL(isat,IPA)=baddata
-            ENDDO
-            BMIN(isat)=baddata
-            GOTO 99
-          endif
-c
-c Compute Bmin assuming 90� PA at S/C
-         k_l=0
-           IPA=1
-           CALL calcul_Lstar_opt(t_resol,r_resol,xGEO
-     &         ,Lm(isat,IPA),Lstar(isat,IPA),XJ(isat,IPA)
-     &         ,BLOCAL(isat,IPA),BMIN(isat))
-         k_l=options(1)
-           CALL find_bm_nalpha(xGEO,nipa,alpha,BL,BMIR,xGEOp)
-           DO IPA=1,Nipa
-           IF (Bmir(ipa).NE.baddata) THEN
-             Ilflag=0
-               CALL calcul_Lstar_opt(t_resol,r_resol,xGEOp(1,ipa)
-     &         ,Lm(isat,IPA),Lstar(isat,IPA),XJ(isat,IPA)
-     &         ,BLOCAL(isat,IPA),BMIN_tmp)
-             ELSE
-             Lm(isat,IPA)=baddata
-             Lstar(isat,IPA)=baddata
-             XJ(isat,IPA)=baddata
-             BLOCAL(isat,IPA)=baddata
-           ENDIF
-           ENDDO
-
-99         continue
-
-           CALL geo_mag(xGEO,xMAG)
-           CALL car_sph(xMAG,rM,MLAT,Mlon1)
-           CALL GSM_GEO(xSUN,xGEO)
-           CALL geo_mag(xGEO,xMAG)
-           CALL car_sph(xMAG,rM,MLAT,Mlon)
-           MLT(isat) = (Mlon1 - Mlon)/15.d0 + 12.d0
-           IF (MLT(isat).GE.24.d0) MLT(isat) = MLT(isat) - 24.d0
-           IF (MLT(isat).LT.0.d0) MLT(isat) = MLT(isat) + 24.d0
-
-      ENDDO
-
+      CALL lc_make_lstar(ntime,ntime_max,Nipa,kext,options,sysaxes,
+     & iyearsat,idoy,UT,xIN1,xIN2,xIN3,alpha,maginput,
+     & lc_opttol(options),Lm,Lstar,BLOCAL,BMIN,XJ,MLT)
       END
 c
 C-----------------------------------------------------------------------------
@@ -1715,11 +1543,9 @@ c declare inputs
 c
 c
 c Declare internal variables
-      INTEGER*4    iyear,IPA,kint,ifail
-        INTEGER*4    Ilflag,t_resol,r_resol
-      REAL*8     mlon,BL,BMIR(25),Bmin_tmp
+      INTEGER*4    IPA,kint,ifail
+      REAL*8     mlon,lc_opttol
       REAL*8     xGEO(3),xMAG(3),xSUN(3),rM,MLAT,Mlon1
-      REAL*8     xGEOp(3,25)
       real*8     alti,lati,longi
 c
 c Declare output variables
@@ -1728,15 +1554,10 @@ c Declare output variables
         REAL*8     Lm(Nalp),Lstar(Nalp)
 C
       COMMON /magmod/k_ext,k_l,kint
-        COMMON /flag_L/Ilflag
         DATA  xSUN /1.d0,0.d0,0.d0/
       integer*4 int_field_select, ext_field_select
 C
-      Ilflag=0
       k_ext=kext
-      if (options(3).lt.0 .or. options(3).gt.9) options(3)=0
-      t_resol=options(3)+1
-      r_resol=options(4)+1
       k_l=options(1)
       kint = int_field_select ( options(5) )
       k_ext = ext_field_select ( kext )
@@ -1766,6 +1587,13 @@ c
           GOTO 99
          endif
 c
+c      before maginput is overwritten below
+      if (k_ext .eq. 13 .or. k_ext .eq. 14 .or. kint .eq. 4) then
+          CALL lc_reset
+      endif
+      CALL lc_select(iyearsat,idoy,UT,options,maginput,
+     & lc_opttol(options))
+c
 c      load the GDZ and GSM coordinates in unused end of maginput
        maginput(20) = alti
          maginput(21) = lati
@@ -1781,37 +1609,16 @@ c      collect the B components for return in maginput() array
          maginput(16)=baddata
       ENDIF
 c
-c Compute Bmin assuming 90� PA at S/C
-         k_l=0
-           IPA=1
-c             all returned values except Bmin are subsequently overwritten
-c            this call is required to return a valid Bmin value, as it is
-c            not guaranteed that input pitch angles will produce valid results
-           CALL calcul_Lstar_opt(t_resol,r_resol,xGeo
-     &         ,Lm(IPA),Lstar(IPA),XJ(IPA)
-     &         ,Bmirror(IPA),BMIN)
-         k_l=options(1)
-c            for the specified location and array of pitch angles,
-c              return 'Blocal' for the specified location
-c              return Bmir() array for bmirror values for each pitch angle
-c              return xGeop() array for location of mirror points ""  ""
-           CALL find_bm_nalpha(xGEO,nipa,alpha,Blocal,BMIR,xGEOp)
-           DO IPA=1,Nipa
-           IF (Bmir(ipa).NE.baddata) THEN
-             Ilflag=0
-c    for each mirror point location in xGEOp, calc several values
-               CALL calcul_Lstar_opt(t_resol,r_resol,xGEOp(1,ipa)
-     &         ,Lm(IPA),Lstar(IPA),XJ(IPA)
-c        bmirror is the blocal at the xGEOp mirror point,
-c         (should be identical to the BMIR() array returned by find_bm_nalpha)
-     &         ,Bmirror(IPA),BMIN_tmp)
-             ELSE
-             Lm(IPA)=baddata
-             Lstar(IPA)=baddata
-             XJ(IPA)=baddata
-             Bmirror(IPA)=baddata
-           ENDIF
-           ENDDO
+c all pitch angles share the cached field lines, see lstar_cached.f
+      BMIN=baddata
+      DO IPA=1,Nipa
+         Lm(IPA)=baddata
+         Lstar(IPA)=baddata
+         XJ(IPA)=baddata
+         Bmirror(IPA)=baddata
+      ENDDO
+      Blocal=maginput(16)
+      CALL lc_position(xGEO,1,1,Nipa,alpha,Lm,Lstar,Bmirror,BMIN,XJ)
 99         continue
            CALL geo_mag(xGEO,xMAG)
            CALL car_sph(xMAG,rM,MLAT,Mlon1)

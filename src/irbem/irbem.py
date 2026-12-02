@@ -14,7 +14,6 @@ import pathlib
 import shutil
 import sys
 import typing
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import IntEnum
@@ -25,6 +24,8 @@ import dateutil.parser
 import numpy as np
 
 if typing.TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
     import pandas as pd
     from numpy.typing import NDArray
 
@@ -383,7 +384,7 @@ class InternalFieldModel(IntEnum):
 
 
 class IrbemOptions(NamedTuple):
-    """Descriptive representation of IRBEM-LIB's 5-element `options` array.
+    """Descriptive representation of IRBEM-LIB's 5-element `options` array, plus the L* accuracy.
 
     See https://prbem.github.io/IRBEM/api/general_information.html for details.
 
@@ -394,14 +395,18 @@ class IrbemOptions(NamedTuple):
         igrf_update_interval_days (int): How often the IGRF coefficients are
             updated, in days. Corresponds to `options(2)`. 0 means once per year,
             at the middle of the year.
-        field_line_resolution (int): Resolution of the field line tracing used for
-            L*, from 0 (fastest, ~2% error at L=6) to 9 (most accurate). Corresponds
-            to `options(3)`.
-        drift_shell_resolution (int): Resolution of the drift shell tracing used for
-            L*, from 0 (sufficient outside LEO) to 9 (most accurate). Corresponds to
-            `options(4)`.
+        field_line_resolution (int): Resolution of the field line tracing from 0 to 9.
+            Corresponds to `options(3)`. Only used by routines without adaptive
+            refinement, such as `drift_shell`.
+        drift_shell_resolution (int): Resolution of the drift shell tracing from 0 to 9.
+            Corresponds to `options(4)`. Only used by routines without adaptive
+            refinement, such as `drift_shell`.
         internal_field_model (InternalFieldModel): Internal magnetic field model
             used by IRBEM. Corresponds to `options(5)`.
+        lstar_tolerance (float): Relative accuracy of L* in `make_lstar`,
+            `make_lstar_shell_splitting`, `drift_loss_cone` and `get_lcds`. Field lines are
+            added to a drift shell until the estimated error is below it. Shells that do not
+            converge return the best value. Limited to the range 1e-6 to 0.1.
     """
 
     lstar_quantity: LstarQuantity = LstarQuantity.LSTAR
@@ -409,6 +414,7 @@ class IrbemOptions(NamedTuple):
     field_line_resolution: int = 4
     drift_shell_resolution: int = 4
     internal_field_model: InternalFieldModel = InternalFieldModel.IGRF
+    lstar_tolerance: float = 1e-3
 
 
 @dataclass
@@ -443,14 +449,16 @@ class MagFields:
 
     Every floating point output has IRBEM's baddata sentinel (-1e31) replaced with NaN, so
     callers never see it. Other IRBEM conventions are passed through unchanged; in particular a
-    negative Lm or L* is IRBEM's flag for a particle whose mirror point is in the loss cone,
-    and its magnitude is still the L value.
+    negative Lm is IRBEM's flag for a particle whose mirror point is in the loss cone, and its
+    magnitude is still the L value. `make_lstar` and `make_lstar_shell_splitting` return NaN for L*
+    in that case; `drift_shell` still returns a negative L*.
 
     Attributes:
         irbem_obj_path (Path): The path to the IRBEM shared library object.
         kext (ctypes.c_int): The integer code for the selected external magnetic field model.
         sysaxes (ctypes.c_int): The coordinate system code (e.g., GEO, GSE, GSM).
         options (ctypes.Array[ctypes.c_int]): An array of five integers to set calculation options.
+        lstar_tolerance (ctypes.c_double): Relative accuracy of L*, see `IrbemOptions`.
         ntime_max (ctypes.c_int): The maximum number of time steps the IRBEM library can process in a single call.
     """
 
@@ -508,6 +516,11 @@ class MagFields:
             self.options = options_type()
             for i in range(5):
                 self.options[i] = options[i]
+        lstar_tolerance = IrbemOptions().lstar_tolerance if options is None else options.lstar_tolerance
+        if not lstar_tolerance > 0:
+            msg = f"lstar_tolerance must be positive, got {lstar_tolerance}."
+            raise ValueError(msg)
+        self.lstar_tolerance = ctypes.c_double(lstar_tolerance)
 
         # Get the NTIME_MAX value
         self.ntime_max = ctypes.c_int(-1)
@@ -521,8 +534,7 @@ class MagFields:
     ) -> MakeLstarOutput:
         """Calculates L* and related parameters for a series of time steps and positions.
 
-        This method is a vectorized wrapper around the `make_lstar1_` Fortran subroutine,
-        which efficiently handles multiple input points.
+        This is `make_lstar_shell_splitting` for the local pitch angle of 90 degrees.
 
         Args:
             time (Sequence[datetime | str] | datetime | str): A single datetime object or a sequence
@@ -535,46 +547,9 @@ class MagFields:
         Returns:
             MakeLstarOutput: An object containing NumPy arrays of the calculated L*, Lm, B_local, B_min, XJ.
         """
-        # Convert the satellite time and position into c objects.
-        c_ntime, c_iyear, c_idoy, c_ut, c_x1, c_x2, c_x3 = self._prep_time_pos_array(time, position)
-
-        # Convert the model parameters into c objects.
-        c_maginput = self._prep_maginput(maginput)
-
-        # Model outputs
-        double_arr_type = ctypes.c_double * c_ntime.value
-        c_lm, c_lstar, c_blocal, c_bmin, c_xj, c_mlt = [double_arr_type() for _ in range(6)]
-
-        logger.debug("Running IRBEM-LIB make_lstar")
-
-        self._irbem_obj.make_lstar1_(
-            ctypes.byref(c_ntime),
-            ctypes.byref(self.kext),
-            ctypes.byref(self.options),
-            ctypes.byref(self.sysaxes),
-            ctypes.byref(c_iyear),
-            ctypes.byref(c_idoy),
-            ctypes.byref(c_ut),
-            ctypes.byref(c_x1),
-            ctypes.byref(c_x2),
-            ctypes.byref(c_x3),
-            ctypes.byref(c_maginput),
-            ctypes.byref(c_lm),
-            ctypes.byref(c_lstar),
-            ctypes.byref(c_blocal),
-            ctypes.byref(c_bmin),
-            ctypes.byref(c_xj),
-            ctypes.byref(c_mlt),
-        )
-
-        return MakeLstarOutput(
-            lm=_baddata_to_nan(c_lm),
-            lstar=_baddata_to_nan(c_lstar),
-            blocal=_baddata_to_nan(c_blocal),
-            bmin=_baddata_to_nan(c_bmin),
-            mlt=_baddata_to_nan(c_mlt),
-            xj=_baddata_to_nan(c_xj),
-        )
+        # make_lstar is the particle that mirrors at the given position.
+        out = self.make_lstar_shell_splitting(time, position, maginput, np.array([90.0]))
+        return MakeLstarOutput(**{key: value[0] for key, value in out._asdict().items()})
 
     def make_lstar_shell_splitting(
         self,
@@ -597,61 +572,56 @@ class MagFields:
             alpha (Sequence[np.floating] | NDArray[np.floating] | np.floating): A single pitch angle
                                                                                or a sequence of pitch angles in degrees.
 
+        All pitch angles, and all positions with identical time and model inputs, share the traced
+        field lines, also across consecutive calls. For time series, pass all pitch angles in one
+        call. L* is NaN for shells with a drift orbit bifurcation, where the second invariant is
+        not conserved.
+
         Returns:
             MakeLstarShellSplittingOutput: An object containing 2D NumPy arrays
             of the calculated L* and related parameters.
         """
-        c_ntime, c_iyear, c_idoy, c_ut, c_x1, c_x2, c_x3 = self._prep_time_pos_array(time, position)
-
-        if not isinstance(alpha, Sequence | np.ndarray):
-            alpha = [alpha]
-
-        # Convert the model parameters into c objects.
+        c_ntime, *c_time_pos = self._prep_time_pos_array(time, position)
         c_maginput = self._prep_maginput(maginput)
+        alpha = np.atleast_1d(np.asarray(alpha, dtype=np.float64))
 
-        logger.debug("Running IRBEM-LIB make_lstar_shell_splitting")
+        n_time, n_alpha = c_ntime.value, alpha.size
+        c_n_alpha = ctypes.c_int(n_alpha)
+        c_alpha = (ctypes.c_double * n_alpha)(*alpha)
+        # Unlike make_lstar_shell_splitting1_, the compact variant has outputs of (ntime, n_alpha)
+        # instead of (NTIME_MAX, 25). That is (n_alpha, ntime) in C order.
+        lm, lstar, blocal, xj = [(ctypes.c_double * n_time * n_alpha)() for _ in range(4)]
+        bmin, mlt = [(ctypes.c_double * n_time)() for _ in range(2)]
 
-        # The Fortran routine declares its outputs as (NTIME_MAX, 25), so pitch angle k starts NTIME_MAX
-        # elements after pitch angle k-1. Buffers of that size would take hundreds of MB, and buffers of
-        # ntime * n_alpha are overrun (and the process crashes) as soon as there is a second pitch angle.
-        # One call per pitch angle only ever writes the first column, which fits in ntime elements.
-        c_n_alpha = ctypes.c_int(1)
-        double_arr_type = ctypes.c_double * c_ntime.value
-        outputs: dict[str, list[NDArray[np.float64]]] = {
-            key: [] for key in ("lm", "lstar", "blocal", "bmin", "xj", "mlt")
-        }
+        logger.debug("Running IRBEM-LIB make_lstar_shell_splitting_compact")
 
-        for pitch_angle in alpha:
-            c_alpha = (ctypes.c_double * 1)(float(pitch_angle))
-            c_lm, c_lstar, c_blocal, c_bmin, c_xj, c_mlt = [double_arr_type() for _ in range(6)]
-
-            self._irbem_obj.make_lstar_shell_splitting1_(
-                ctypes.byref(c_ntime),
-                ctypes.byref(c_n_alpha),
-                ctypes.byref(self.kext),
-                ctypes.byref(self.options),
-                ctypes.byref(self.sysaxes),
-                ctypes.byref(c_iyear),
-                ctypes.byref(c_idoy),
-                ctypes.byref(c_ut),
-                ctypes.byref(c_x1),
-                ctypes.byref(c_x2),
-                ctypes.byref(c_x3),
-                ctypes.byref(c_alpha),
-                ctypes.byref(c_maginput),
-                ctypes.byref(c_lm),
-                ctypes.byref(c_lstar),
-                ctypes.byref(c_blocal),
-                ctypes.byref(c_bmin),
-                ctypes.byref(c_xj),
-                ctypes.byref(c_mlt),
-            )
-
-            for key, c_arr in zip(outputs, (c_lm, c_lstar, c_blocal, c_bmin, c_xj, c_mlt), strict=True):
-                outputs[key].append(_baddata_to_nan(c_arr))
+        self._irbem_obj.make_lstar_shell_splitting_compact1_(
+            ctypes.byref(c_ntime),
+            ctypes.byref(c_n_alpha),
+            ctypes.byref(self.kext),
+            ctypes.byref(self.options),
+            ctypes.byref(self.sysaxes),
+            *[ctypes.byref(arg) for arg in c_time_pos],
+            ctypes.byref(c_alpha),
+            ctypes.byref(c_maginput),
+            ctypes.byref(self.lstar_tolerance),
+            ctypes.byref(lm),
+            ctypes.byref(lstar),
+            ctypes.byref(blocal),
+            ctypes.byref(bmin),
+            ctypes.byref(xj),
+            ctypes.byref(mlt),
+        )
 
         # Bmin and MLT do not depend on the pitch angle; they are repeated per row to keep one shape.
-        return MakeLstarShellSplittingOutput(**{key: np.stack(rows) for key, rows in outputs.items()})
+        return MakeLstarShellSplittingOutput(
+            lm=_baddata_to_nan(lm),
+            mlt=np.tile(_baddata_to_nan(mlt), (n_alpha, 1)),
+            blocal=_baddata_to_nan(blocal),
+            bmin=np.tile(_baddata_to_nan(bmin), (n_alpha, 1)),
+            lstar=_baddata_to_nan(lstar),
+            xj=_baddata_to_nan(xj),
+        )
 
     def drift_shell(
         self,
@@ -731,20 +701,17 @@ class MagFields:
 
         The bounce loss cone comes from the local field line, tracing to `stop_alt` in both hemispheres
         and taking the weaker of the two foot point fields. The drift loss cone is found by bisecting
-        on pitch angle, tracing the full drift-bounce orbit at each trial angle and comparing its
-        minimum altitude against `stop_alt`, until the bracket is narrower than `dlc_tol`.
+        on pitch angle. Each trial finds the drift shell on the cached field lines that `make_lstar`
+        uses as well, and compares the lowest altitude of its mirror points against `stop_alt`, until
+        the bracket is narrower than `dlc_tol`.
 
-        The bisection returns the midpoint of its final bracket, so `alpha_dlc_eq` is within
-        `dlc_tol / 2` of the true boundary and lies on a grid of that spacing: where the true boundary
-        varies smoothly between neighbouring locations, the returned one can still jump by up to
-        `dlc_tol`. Lower it when comparing the boundary across locations; each halving costs one more
-        drift shell trace per location.
+        The bisection returns the midpoint of its final bracket, so `alpha_dlc_eq` lies on a grid: where
+        the true boundary varies smoothly between neighbouring locations, the returned one can still
+        jump by up to `dlc_tol`. Trials reuse the cached lines, so a smaller `dlc_tol` costs little.
 
-        This costs roughly a dozen drift shell traces per location, so pass whole orbits in one call
-        rather than looping. `stop_alt` is common to all time steps. If `maginput` is given as scalars
-        rather than sequences, the same values are used at every time step. Note that `options[3]`
-        controls how finely the drift orbit samples longitude and therefore how well the South Atlantic
-        Anomaly is resolved; 0 gives 14.4 degree steps, which can step over the bottom of the anomaly.
+        `stop_alt` is common to all time steps. If `maginput` is given as scalars rather than
+        sequences, the same values are used at every time step. `IrbemOptions.lstar_tolerance` sets the
+        accuracy of the drift shells and of their lowest altitude.
 
         Args:
             time (Sequence[datetime | str] | datetime | str): A single datetime object or a sequence of
@@ -798,6 +765,7 @@ class MagFields:
             ctypes.byref(c_maginput),
             ctypes.byref(c_stop_alt),
             ctypes.byref(c_dlc_tol),
+            ctypes.byref(self.lstar_tolerance),
             *[ctypes.byref(o) for o in c_out],
             ctypes.byref(c_iflag),
         )
@@ -1122,6 +1090,9 @@ class MagFields:
                 stop radius, and the radius the coarse march starts at. Passing the previous time
                 step's ``x_sm`` as ``start_r`` warm-starts the search. Defaults to None, which
                 uses the settings of Kellerman's LCDS2 routine.
+
+        Whether a shell counts as closed depends on `IrbemOptions.lstar_tolerance`, in particular during
+        storms. Use 1e-4 for this routine; the default of 1e-3 can place the LCDS too far out.
 
         Returns:
             LCDSResult with the L* of the last closed drift shell (check ``at_ceiling``).

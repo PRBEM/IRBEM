@@ -116,6 +116,28 @@ out = mag.make_lstar(
 print(out.lm, out.mlt)
 ```
 
+#### L\* calculation
+
+`make_lstar`, `make_lstar_shell_splitting` and `drift_loss_cone` find drift shells on
+a grid of field lines that all pitch angles and positions of one magnetic field
+configuration share.
+Consequences:
+
+- Pass all pitch angles of a time series in one call. The lines are reused as long as
+  time, model inputs and options stay the same, also across calls.
+- Shells with a drift orbit bifurcation (two field minima on the dayside, both
+  accessible to the particle) have no L\* and return NaN (`baddata` in Fortran).
+- L\* is also NaN if the particle mirrors below 1 RE anywhere on its drift orbit
+  (upstream IRBEM: 1.03 RE). `drift_loss_cone` uses the geodetic altitude `stop_alt` instead.
+- Lines are added until L\* has converged to `IrbemOptions.lstar_tolerance` (relative,
+  default 1e-3), so disturbed fields take longer than quiet ones. If a shell does not
+  converge, the best value is returned.
+- From Fortran, C or IDL, `options(3)` from 0 to 9 sets this accuracy for the `make_lstar`
+  routines (3e-3 at 0, 3e-4 at 4, 2e-5 at 9) and `options(4)` is ignored.
+  `drift_loss_cone1` and `drift_loss_cone_multi` take it as the argument `lstar_tol`.
+- L\* differs slightly from upstream IRBEM, and from `drift_shell` and
+  `drift_bounce_orbit`, which still use the original search.
+
 The build reads these environment variables at install time:
 
 | Variable | Effect |
