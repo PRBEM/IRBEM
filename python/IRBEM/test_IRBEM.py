@@ -228,6 +228,51 @@ class TestIRBEM(unittest.TestCase):
         return
 
 
+class TestCoords(unittest.TestCase):
+    """
+    This test suite runs the wrapped IRBEM.Coords.transform function.
+    """
+    def setUp(self):
+        self.coords = IRBEM.Coords()
+        self.time = datetime.datetime(2026, 4, 14, 14, 0, 0)
+        self.pos = np.array([[1.5, 0.2, 0.3], [2.0, -1.0, 0.5], [3.1, 0.7, -0.4]])
+        return
+
+    def test_transform_single_time_many_positions(self):
+        """
+        One datetime with an (nT x 3) array of positions applies that time to
+        every position. It gives the same result as a list of nT equal times
+        and as nT single-position calls.
+        """
+        res = self.coords.transform(self.time, self.pos, 'GEO', 'GSE')
+        self.assertEqual(res.shape, self.pos.shape)
+        res_list = self.coords.transform(
+            [self.time]*len(self.pos), self.pos, 'GEO', 'GSE')
+        np.testing.assert_allclose(res, res_list)
+        for i, pos in enumerate(self.pos):
+            res_single = self.coords.transform(self.time, pos, 'GEO', 'GSE')
+            np.testing.assert_allclose(res[i], res_single[0])
+        return
+
+    def test_transform_single_time_single_position(self):
+        """
+        One datetime with one position returns a (1 x 3) array.
+        """
+        res = self.coords.transform(self.time, self.pos[0], 'GEO', 'GSE')
+        self.assertEqual(res.shape, (1, 3))
+        res_row = self.coords.transform(self.time, self.pos[:1], 'GEO', 'GSE')
+        np.testing.assert_allclose(res, res_row)
+        return
+
+    def test_transform_time_position_length_mismatch(self):
+        """
+        A list of times that does not match the number of positions is an error.
+        """
+        with self.assertRaises(ValueError):
+            self.coords.transform([self.time]*2, self.pos, 'GEO', 'GSE')
+        return
+
+
 def get_dummy_model_inputs(n=1, datetime_obj=True, maginput=False):
     """
     Helper function to get model parameter dictionaries X and maginput
