@@ -1016,7 +1016,8 @@ class Coords:
                time and position pos from a coordinate system sysaxesIn to 
                sysaxesOut.
         INPUT:  time - datetime.datetime objects
-                       (or arrays/lists containing them)
+                       (or arrays/lists containing them). A single datetime
+                       is applied to every position in pos.
                 pos - A (nT x 3) array where nT is the number of points to transform.
                 
                 Avaliable coordinate transformations (either as an integer or 
@@ -1043,10 +1044,13 @@ class Coords:
             pos = pos.reshape((len(time), 3))
             posArrType = ((ctypes.c_double * 3) * len(time))
             nTime = ctypes.c_int(len(time))
-        else: 
-            pos = np.array([pos])
-            posArrType = ((ctypes.c_double * 3) * 1)
-            nTime = ctypes.c_int(1)   
+        else:
+            # A single time: accept one point (3,) or many points (nT, 3) and
+            # use the same time for all of them.
+            pos = np.array(pos).reshape((-1, 3))
+            time = [time]*pos.shape[0]
+            posArrType = ((ctypes.c_double * 3) * len(time))
+            nTime = ctypes.c_int(len(time))
         posInArr = posArrType()
         posOutArr = posArrType()
 
